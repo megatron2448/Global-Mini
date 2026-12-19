@@ -1,0 +1,43 @@
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Manrope:wght@500;600;700;800&display=swap');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --cream: #FAF7F1;
+  --cream-deep: #F1ECE3;
+  --coral: #E63946;
+  --coral-dark: #E63946;
+  --purple: #6E665C;
+  --purple-soft: #F1ECE3;
+  --ink: #211D1A;
+  --muted: #8B8378;
+  --surface: #FFFFFF;
+  --surface-2: #FFFFFF;
+  --input: #F3EEE6;
+  --line: #ECE6DC;
+  --mint: #FAF7F1;
+  --gold: #8B8378;
+  --lavender: #6E665C;
+  --violet: #6E665C;
+  --violet-deep: #6E665C;
+  --page: #FAF7F1;
+  --page-2: #FAF7F1;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #FAF7F1; }
+body { font-family: 'Manrope', system-ui, sans-serif; color: var(--ink); }
+.font-display { font-family: 'Nunito', system-ui, sans-serif; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+input, textarea, select { font-family: inherit; }
+button { font-family: inherit; }
+input::placeholder, textarea::placeholder { color: #B3AA9D; }
+input:focus, textarea:focus, select:focus { outline: 2px solid color-mix(in srgb, var(--coral) 55%, transparent); outline-offset: 1px; }
+.foodtrac-map .pin { background: var(--coral); color: #fff; border: 3px solid #fff; font-family: 'Nunito', system-ui, sans-serif; font-weight: 900; box-shadow: 0 4px 14px rgba(33,29,26,.3); cursor: pointer; }
+.foodtrac-map .pin--on { background: var(--ink); box-shadow: 0 0 0 4px color-mix(in srgb, var(--coral) 35%, transparent), 0 4px 14px rgba(33,29,26,.3); }
+.truck-row.map-selected { outline: 2px solid var(--coral); outline-offset: -2px; }
+/* Monochrome icons: legacy gold/purple icon strokes render neutral. */
+svg[stroke="#FFC53D"], svg[stroke="#7B4B94"] { stroke: var(--ink); }
+svg[fill="#FFC53D"] { fill: var(--ink); }
