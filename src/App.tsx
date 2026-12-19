@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import catalog from "./catalog.json";
+import { apiAction, getSession, loginOwner, logoutOwner, type Role } from "./api";
 import heroUrl from "./assets/hero.webp";
 import { mountPlaceListMap, mapsDirectionsUrl } from "./maps-stub";
 
@@ -6,7 +8,7 @@ import { Search, Plus, Minus, Trash2, Star, Clock, MapPin, ShoppingBag, Utensils
 
 type Dish = { id: string; name: string; desc: string; price: number; rating: number; category: string; tags: string[]; ingredients: string[]; allergens: string; portion: string; time: string; tint: string; accent: string; icon: "burger" | "taco" | "drink" | "dessert" | "vegan"; popular?: boolean; available?: boolean; custom?: boolean };
 type CartRecord = { id: string; value: { dishId: string; qty: number; notes?: string } };
-type OrderValue = { number: string; code: string; status: number; items: { dishId: string; name: string; qty: number; price: number; notes?: string }[]; total: number; subtotal: number; discount: number; name: string; phone: string; pickup: string; payment: string; comment: string; createdLabel: string; promoCode?: string };
+type OrderValue = { number: string; code: string; status: number; items: { dishId: string; name: string; qty: number; price: number; notes?: string }[]; total: number; subtotal: number; discount: number; name: string; phone: string; pickup: string; payment: string; comment: string; createdLabel: string; createdAt?: string; paymentStatus?: "unpaid"; promoCode?: string };
 type FavoriteRecord = { id: string; value: { targetId: string; kind: "dish" | "truck" } };
 type InvitationRecord = { id: string; value: { count: number } };
 type Promo = { code: string; discount: number; minOrder: number; active: boolean; custom?: boolean };
@@ -24,10 +26,7 @@ const DEMO_REVIEWS: DemoReview[] = [
   { id: "demo-3", name: "Мария", rating: 4, text: "Пончики тёплые и с малиновой глазурью. Хотелось бы чуть больше порцию, а так всё отлично.", createdLabel: "8 мая, 11:40", reply: "Мария, спасибо за отзыв! Подумаем над порцией.", demo: true },
 ];
 const QUICK_REPLIES = ["Где мой заказ?", "Добавьте соус, пожалуйста", "Спасибо!", "Заказ готов, подходите"];
-const DEFAULT_PROMOS: Promo[] = [
-  { code: "CHESHIRE10", discount: 10, minOrder: 0, active: true },
-  { code: "FRIEND15", discount: 15, minOrder: 1000, active: true },
-];
+const DEFAULT_PROMOS: Promo[] = catalog.promos as Promo[];
 const INVITE_CODE = "CHESHIRE-FRIEND";
 type TruckDesign = { body: string; awning: string; logo: "cat" | "heart" | "paw" | "star"; name: string; slogan: string };
 const DEFAULT_TRUCK: TruckDesign = { body: "#E63946", awning: "#7B4B94", logo: "cat", name: "Cheshire Kitchen", slogan: "Горячие блюда с колёс — быстро, вкусно, рядом." };
@@ -51,6 +50,13 @@ const LANG_OPTIONS: { id: Lang; flag: string; name: string; code: string }[] = [
 ];
 const t: Record<Exclude<Lang, "ru">, Record<string, string>> = { en: {}, es: {} };
 const I18N: Record<string, [string, string]> = {
+  "Вход владельца": ["Owner sign-in", "Acceso del propietario"],
+  "Вход владельца не настроен на сервере.": ["Owner sign-in is not configured on the server.", "El acceso del propietario no está configurado en el servidor."],
+  "Имя пользователя": ["Username", "Usuario"], "Пароль": ["Password", "Contraseña"],
+  "Войти": ["Sign in", "Iniciar sesión"], "Выйти": ["Sign out", "Cerrar sesión"], "Входим…": ["Signing in…", "Iniciando sesión…"],
+  "Оплата при получении. Онлайн-оплата не подключена.": ["Pay at pickup. Online payment is not connected.", "Paga al recoger. El pago en línea no está conectado."],
+  "Сессия владельца истекла. Войдите снова.": ["Owner session expired. Sign in again.", "La sesión del propietario caducó. Inicia sesión de nuevo."],
+
   "Главная": ["Home", "Inicio"], "Меню": ["Menu", "Menú"], "Карта": ["Map", "Mapa"], "Корзина": ["Cart", "Carrito"],
   "Моё": ["My", "Lo mío"], "Сейчас": ["Now", "Ahora"], "Мой трак": ["My Truck", "Mi camión"], "Люди": ["People", "Gente"], "Оформление": ["Appearance", "Apariencia"],
   "Меню блюд": ["Dish menu", "Menú de platos"], "Студия дизайна": ["Design studio", "Estudio de diseño"], "Локация на карте": ["Location on map", "Ubicación en el mapa"], "Статистика": ["Statistics", "Estadísticas"], "Меню для печати / экрана": ["Menu for print / screen", "Menú para imprimir / pantalla"],
@@ -443,31 +449,11 @@ const TRUCKS: TruckPlace[] = [
 ];
 const MAP_FILTERS = ["Все", "Открытые", "Рядом", "Веган"] as const;
 
-const DISHES: Dish[] = [
-  { id: "cheshire-burger", name: "Бургер «Чеширский»", desc: "Говяжья котлета, чеддер, карамелизированный лук и фирменный соус на бриоши.", price: 390, rating: 4.9, category: "Бургеры", tags: ["хит"], ingredients: ["Говядина", "Чеддер", "Лук", "Бриошь", "Фирменный соус"], allergens: "Глютен, молоко, яйцо", portion: "320 г", time: "10–15 мин", tint: "#FFF1DC", accent: "#E63946", icon: "burger", popular: true, available: true },
-  { id: "double-smoke", name: "Двойной дымный бургер", desc: "Две котлеты на огне, копчёный бекон, маринованные огурцы и дымный соус.", price: 520, rating: 4.8, category: "Бургеры", tags: ["острое", "хит"], ingredients: ["Говядина", "Бекон", "Огурцы", "Чеддер", "Дымный соус"], allergens: "Глютен, молоко", portion: "420 г", time: "12–18 мин", tint: "#FFF7E8", accent: "#7B4B94", icon: "burger", available: true },
-  { id: "taco-beef", name: "Такос с говядиной", desc: "Хрустящая тортилья, пряная говядина, томатная сальса и лайм.", price: 290, rating: 4.7, category: "Такос", tags: ["острое"], ingredients: ["Говядина", "Тортилья", "Томаты", "Лайм", "Кинза"], allergens: "Глютен", portion: "180 г", time: "8–12 мин", tint: "#FFF1DC", accent: "#E63946", icon: "taco", popular: true, available: true },
-  { id: "taco-shrimp", name: "Такос с креветками", desc: "Обжаренные креветки, авокадо, кукуруза и цитрусовый соус.", price: 340, rating: 4.8, category: "Такос", tags: ["хит"], ingredients: ["Креветки", "Авокадо", "Кукуруза", "Лайм", "Соус"], allergens: "Морепродукты, глютен", portion: "190 г", time: "10–14 мин", tint: "#FFF7E8", accent: "#7B4B94", icon: "taco", available: true },
-  { id: "taco-vegan", name: "Такос «Веган»", desc: "Фасоль, запечённые овощи, гуакамоле и хрустящий салат.", price: 270, rating: 4.6, category: "Веган", tags: ["веган"], ingredients: ["Фасоль", "Перец", "Авокадо", "Кукуруза", "Салат"], allergens: "Глютен", portion: "175 г", time: "8–12 мин", tint: "#FFF1DC", accent: "#7B4B94", icon: "vegan", available: true },
-  { id: "lemonade", name: "Лимонад «Маракуйя»", desc: "Маракуйя, апельсин, мята и лёд. Освежающий и не слишком сладкий.", price: 190, rating: 4.9, category: "Напитки", tags: ["хит"], ingredients: ["Маракуйя", "Апельсин", "Мята", "Лёд"], allergens: "Нет", portion: "400 мл", time: "5 мин", tint: "#FFF7E8", accent: "#E63946", icon: "drink", popular: true, available: true },
-  { id: "mors", name: "Морс клюквенный", desc: "Домашний морс из клюквы с лёгкой кислинкой. Подаётся охлаждённым.", price: 160, rating: 4.7, category: "Напитки", tags: ["веган"], ingredients: ["Клюква", "Вода", "Сахар"], allergens: "Нет", portion: "400 мл", time: "5 мин", tint: "#FFF1DC", accent: "#7B4B94", icon: "drink", available: true },
-  { id: "cheesecake", name: "Чизкейк «Нью-Йорк»", desc: "Нежная сливочная основа, ваниль и ягодный топпинг.", price: 240, rating: 4.9, category: "Десерты", tags: ["хит"], ingredients: ["Творожный сыр", "Сливки", "Ваниль", "Ягоды"], allergens: "Глютен, молоко, яйцо", portion: "140 г", time: "5 мин", tint: "#FFF7E8", accent: "#7B4B94", icon: "dessert", popular: true, available: true },
-  { id: "donuts", name: "Пончики с глазурью", desc: "Три тёплых пончика с малиновой глазурью и посыпкой.", price: 180, rating: 4.6, category: "Десерты", tags: [], ingredients: ["Тесто", "Малина", "Глазурь", "Посыпка"], allergens: "Глютен, молоко, яйцо", portion: "150 г", time: "7 мин", tint: "#FFF1DC", accent: "#E63946", icon: "dessert", available: true },
-  { id: "green-bowl", name: "Боул зелёный", desc: "Киноа, авокадо, огурец, эдамаме и заправка с лаймом.", price: 320, rating: 4.8, category: "Веган", tags: ["веган", "хит"], ingredients: ["Киноа", "Авокадо", "Огурец", "Эдамаме", "Лайм"], allergens: "Соя", portion: "280 г", time: "10 мин", tint: "#FFF7E8", accent: "#7B4B94", icon: "vegan", popular: true, available: true },
-  { id: "quinoa-salad", name: "Салат с киноа", desc: "Киноа, запечённая тыква, руккола, орехи и цитрусовая заправка.", price: 310, rating: 4.5, category: "Веган", tags: ["веган"], ingredients: ["Киноа", "Тыква", "Руккола", "Орехи"], allergens: "Орехи", portion: "260 г", time: "10 мин", tint: "#FFF1DC", accent: "#E63946", icon: "vegan", available: true },
-  { id: "potato", name: "Картофель по-деревенски", desc: "Хрустящие дольки с паприкой, чесноком и соусом на выбор.", price: 180, rating: 4.7, category: "Бургеры", tags: ["веган"], ingredients: ["Картофель", "Паприка", "Чеснок", "Соус"], allergens: "Нет", portion: "200 г", time: "12 мин", tint: "#FFF7E8", accent: "#E63946", icon: "burger", available: true },
-];
+const DISHES: Dish[] = catalog.dishes as Dish[];
 const CATEGORIES = ["Все", "Бургеры", "Такос", "Напитки", "Десерты", "Веган"];
 const STATUSES = ["Принят", "Готовится", "Готов", "Выдан"];
 const PICKUPS = [{ id: "asap", label: "Как можно скорее" }, { id: "15", label: "Через 15 мин" }, { id: "30", label: "Через 30 мин" }, { id: "45", label: "Через 45 мин" }];
 const QUEUE_FILTERS = ["Все", "Новые", "Готовятся", "Готовы", "Выданы"] as const;
-
-async function api(action: string, args: any) {
-  const res = await fetch("actions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action, args }) });
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok || json.error) throw new Error(json.error || "Не удалось сохранить данные");
-  return json.data;
-}
 
 // Borderless polish: content sits directly on the page background; only
 // selected/active states get an outline. `card` stays as a no-op hook.
@@ -559,7 +545,26 @@ function TruckMap({ trucks, selectedId, onSelect, dark }: { trucks: TruckPlace[]
 }
 
 export default function App() {
-  const [role, setRole] = useState<"guest" | "owner">("guest");
+  const [role, setRole] = useState<Role>("guest");
+  const roleRef = useRef<Role>("guest");
+  const mutationEpoch = useRef(0);
+  const loadSequence = useRef(0);
+  const checkoutKey = useRef<string | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [ownerConfigured, setOwnerConfigured] = useState(false);
+  const [ownerAuthenticated, setOwnerAuthenticated] = useState(false);
+  const [showOwnerLogin, setShowOwnerLogin] = useState(false);
+  const [ownerUsername, setOwnerUsername] = useState("");
+  const [ownerPassword, setOwnerPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
+  const [loginBusy, setLoginBusy] = useState(false);
+  async function api(action: string, args: any) {
+    if(!action.startsWith("records.list") && action !== "records.snapshot") { mutationEpoch.current++; }
+    const currentRole = roleRef.current;
+    const result = await apiAction(currentRole, action, args);
+    if(currentRole !== roleRef.current) throw new Error("Роль изменилась");
+    return result;
+  }
   const [ownerView, setOwnerView] = useState<"dashboard" | "queue" | "menu" | "chat" | "studio" | "truck" | "people" | "reviews">("queue");
   const [view, setView] = useState<"menu" | "cart" | "orders" | "chat" | "badges" | "map" | "profile" | "reviews">("menu");
   const [search, setSearch] = useState("");
@@ -613,7 +618,7 @@ export default function App() {
   // Stage 5 — Favorites, Invitations, Owner Promo
   const [favorites, setFavorites] = useState<FavoriteRecord[]>([]);
   const [favBusy, setFavBusy] = useState(false);
-  const [inviteCount, setInviteCount] = useState(2);
+  const [inviteCount, setInviteCount] = useState(0);
 
   const [promoRecords, setPromoRecords] = useState<PromoRecord[]>([]);
   const [promoBusy, setPromoBusy] = useState(false);
@@ -720,72 +725,111 @@ export default function App() {
     } catch { showToast("Не удалось сохранить язык. Попробуйте ещё раз."); }
   }
 
-  useEffect(() => { loadAll(); }, []);
+  useEffect(() => {
+    let cancelled = false;
+    getSession().then(session => {
+      if(cancelled) return;
+      setOwnerConfigured(session.ownerConfigured);
+      setOwnerAuthenticated(session.ownerAuthenticated);
+      setAuthReady(true);
+    }).catch(() => { if(!cancelled) setLoadError("Сохранённые данные пока недоступны. Корзина и заказы появятся после восстановления связи."); });
+    return () => { cancelled = true; };
+  }, []);
+  useEffect(() => {
+    if (!authReady) return;
+    const timer = window.setInterval(() => {
+      if(document.visibilityState === "visible" && !busy && !ownerBusy && !chatBusy && !themeBusy && !designBusy && !promoBusy && !reviewBusy && !replyBusy && !locationBusy) {
+        loadAll(roleRef.current, true);
+      }
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [authReady, role, busy, ownerBusy, chatBusy, themeBusy, designBusy, promoBusy, reviewBusy, replyBusy, locationBusy]);
+  useEffect(() => { if (authReady) loadAll(role); }, [authReady, role]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(""), 2600); return () => clearTimeout(t); }, [toast]);
   useEffect(() => { if (!badgeCelebration) return; const t = setTimeout(() => setBadgeCelebration(""), 5200); return () => clearTimeout(t); }, [badgeCelebration]);
 
-  async function loadAll() {
+  async function loadAll(requestRole = roleRef.current, background = false) {
+    const sequence = ++loadSequence.current;
+    const epoch = mutationEpoch.current;
     try {
-      const [c, o, m, s, n, ch, rv, td, th, fv, inv, pr, loc, langRec] = await Promise.all([
-        api("records.list", { collection: "cart", limit: 100 }),
-        api("records.list", { collection: "orders", limit: 100 }),
-        api("records.list", { collection: "menu_items", limit: 100 }),
-        api("records.list", { collection: "settings", limit: 100 }),
-        api("records.list", { collection: "notifications", limit: 100 }),
-        api("records.list", { collection: "chat_messages", limit: 100 }),
-        api("records.list", { collection: "reviews", limit: 100 }),
-        api("records.list", { collection: "truck_design", limit: 100 }),
-        api("records.list", { collection: "theme_settings", limit: 100 }),
-        api("records.list", { collection: "favorites", limit: 100 }),
-        api("records.list", { collection: "invitations", limit: 100 }),
-        api("records.list", { collection: "promos", limit: 100 }),
-        api("records.list", { collection: "location_settings", limit: 100 }),
-        api("records.list", { collection: "language_settings", limit: 100 }),
-      ]);
-      const savedLangs = langRec.records || [];
-      if (savedLangs.length > 0) { setLangRecordId(savedLangs[0].id); const savedLang = savedLangs[0].value.lang; if (savedLang === "ru" || savedLang === "en" || savedLang === "es") setLang(savedLang); }
-      const savedThemes = th.records || [];
-      if (savedThemes.length > 0) {
-        setThemeRecordId(savedThemes[0].id);
-        const saved = savedThemes[0].value as { mode?: string; accent?: string; minimalist?: boolean };
-        // Migrate the removed purple-night theme to Dark + purple accent;
-        // accents that no longer exist fall back to coral.
-        const migrated: ThemeSettings = saved.mode === "violet-night"
-          ? { mode: "dark", accent: "#9B5CFF", minimalist: !!saved.minimalist }
-          : { mode: saved.mode === "dark" ? "dark" : "light", accent: ACCENTS.some(a => a.id === saved.accent) ? (saved.accent as string) : DEFAULT_THEME.accent, minimalist: !!saved.minimalist };
-        setTheme(migrated);
+      const data = await apiAction(requestRole, "records.snapshot");
+      if (sequence !== loadSequence.current || requestRole !== roleRef.current || epoch !== mutationEpoch.current) return;
+      const {cart:c, orders:o, menu_items:m, settings:s, notifications:n, chat_messages:ch, reviews:rv, truck_design:td, theme_settings:th, favorites:fv, invitations:inv, promos:pr, location_settings:loc, language_settings:langRec} = data;
+      if (!background) {
+        const savedLangs = langRec.records || [];
+        if(savedLangs.length){setLangRecordId(savedLangs[0].id);const savedLang=savedLangs[0].value.lang;if(["ru","en","es"].includes(savedLang))setLang(savedLang);}
+        else setLangRecordId(null);
+        const savedThemes = th.records || [];
+        if(savedThemes.length){setThemeRecordId(savedThemes[0].id);const saved=savedThemes[0].value;setTheme({mode:saved.mode==="dark"?"dark":"light",accent:ACCENTS.some(a=>a.id===saved.accent)?saved.accent:DEFAULT_THEME.accent,minimalist:!!saved.minimalist});}
+        else setThemeRecordId(null);
       }
       setCart(c.records || []);
       setOrders(o.records || []);
       setMenuRecords(m.records || []);
-      const settings = s.records || [];
-      if (settings.length > 0) { setSettingsId(settings[0].id); setIsOpen(settings[0].value.open !== false); }
-      setFavorites(fv.records || []);
-      const inviteRecords = inv.records || [];
-      if (inviteRecords.length > 0) { setInviteCount(Math.max(0, inviteRecords[0].value.count ?? 2)); }
-      setPromoRecords(pr.records || []);
-      const locationRecords = loc.records || [];
-      if (locationRecords.length > 0) { setLocationRecordId(locationRecords[0].id); setMapVisible(locationRecords[0].value.visible !== false); setLocationUpdated(locationRecords[0].value.updatedLabel || ""); }
-      setNotifications(n.records || []);
-      setChatMessages(ch.records || []);
-      setReviews(rv.records || []);
-      const designs = td.records || [];
-      if (designs.length > 0) {
-        const saved = designs[0].value as TruckDesign;
-        const merged = { ...DEFAULT_TRUCK, ...saved, name: (saved.name || "").trim() ? saved.name : DEFAULT_TRUCK.name };
-        setTruckRecordId(designs[0].id);
-        setTruckDesign(merged);
-        setTruckDraft(merged);
-      }
+      const settings=s.records||[];
+      setSettingsId(settings[0]?.id||null);
+      setIsOpen(settings[0]?.value.open!==false);
+      setFavorites(fv.records||[]);
+      setInviteCount(Math.max(0,inv.records?.[0]?.value.count||0));
+      setPromoRecords(pr.records||[]);
+      const locations=loc.records||[];
+      setLocationRecordId(locations[0]?.id||null);
+      setMapVisible(locations[0]?.value.visible!==false);
+      setLocationUpdated(locations[0]?.value.updatedLabel||"");
+      setNotifications(n.records||[]);
+      setChatMessages(ch.records||[]);
+      setReviews(rv.records||[]);
+      const designs=td.records||[];
+      if(designs.length){
+        const saved=designs[0].value;
+        const merged={...DEFAULT_TRUCK,...saved,name:(saved.name||"").trim()||DEFAULT_TRUCK.name};
+        setTruckRecordId(designs[0].id);setTruckDesign(merged);
+        if(!background)setTruckDraft(merged);
+      } else {setTruckRecordId(null);}
       setLoadError("");
-    } catch { setLoadError("Сохранённые данные пока недоступны. Корзина и заказы появятся после восстановления связи."); }
+    } catch {
+      if (sequence !== loadSequence.current || requestRole !== roleRef.current) return;
+      const session=await getSession().catch(()=>null);
+      if(sequence !== loadSequence.current || requestRole !== roleRef.current)return;
+      if(requestRole==="owner"&&session&&!session.ownerAuthenticated){
+        setOwnerAuthenticated(false);switchRole("guest");
+        showToast("Сессия владельца истекла. Войдите снова.");
+      }
+      setLoadError("Сохранённые данные пока недоступны. Корзина и заказы появятся после восстановления связи.");
+    }
   }
-
-  async function createNotification(audience: "guest" | "owner", kind: string, text: string, orderId?: string, orderNumber?: string) {
-    try {
-      const created = await api("records.create", { collection: "notifications", value: { audience, kind, text, orderId, orderNumber, read: false, createdLabel: new Date().toLocaleString("ru-RU", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) }, idempotency_key: `notif-${audience}-${kind}-${orderId || "general"}-${Date.now()}-${Math.floor(Math.random() * 100000)}` });
-      setNotifications(prev => [...prev, created]);
-    } catch { /* уведомления не блокируют основной поток */ }
+  function switchRole(next:Role){
+    if(roleRef.current===next)return;
+    roleRef.current=next;
+    loadSequence.current++;
+    mutationEpoch.current++;
+    setOrders([]);setNotifications([]);setChatMessages([]);setReviews([]);
+    setChatOrder(null);setReviewOrder(null);setShowNotifications(false);setSelected(null);setShowTheme(false);setSelectedTruck(null);setMenuSheet(false);
+    setRole(next);
+    if(next==="guest")setView("menu");else setOwnerView("queue");
+  }
+  async function enterOwner(){
+    if(!authReady) { showToast("Подождите подключения к серверу"); return; }
+    const session=await getSession().catch(()=>null);
+    if(session){setOwnerConfigured(session.ownerConfigured);setOwnerAuthenticated(session.ownerAuthenticated);}
+    if(session?.ownerAuthenticated){switchRole("owner");return;}
+    setLoginError("");setOwnerPassword("");setShowOwnerLogin(true);
+  }
+  async function submitOwnerLogin(){
+    if(loginBusy||!ownerConfigured)return;
+    setLoginBusy(true);setLoginError("");
+    try{
+      const session=await loginOwner(ownerUsername,ownerPassword);
+      setOwnerAuthenticated(session.ownerAuthenticated);setOwnerPassword("");setShowOwnerLogin(false);
+      switchRole("owner");
+    }catch(e){setLoginError(e instanceof Error?e.message:"Не удалось войти.");}
+    finally{setLoginBusy(false);}
+  }
+  async function exitOwner(){
+    setLoginBusy(true);
+    try{await logoutOwner();setOwnerAuthenticated(false);switchRole("guest");showToast("Вы вышли из панели владельца");}
+    catch{showToast("Не удалось выйти. Проверьте связь.")}
+    finally{setLoginBusy(false);}
   }
 
   const effectiveDishes = useMemo(() => {
@@ -992,6 +1036,7 @@ export default function App() {
   }
 
   async function addToCart(dish: Dish, qty: number, notes = "") {
+    checkoutKey.current=null;
     if (!isOpen) { showToast("Трак сейчас закрыт"); return; }
     if (dish.available === false) { showToast("Блюдо временно недоступно"); return; }
     setBusy(true);
@@ -1009,11 +1054,13 @@ export default function App() {
     } catch (e) { showToast("Не удалось добавить. Попробуйте ещё раз."); } finally { setBusy(false); }
   }
   async function setQty(record: CartRecord, qty: number) {
+    checkoutKey.current=null;
     if (qty <= 0) return removeItem(record);
     setBusy(true);
     try { const updated = await api("records.replace", { collection: "cart", id: record.id, value: { ...record.value, qty } }); setCart(prev => prev.map(r => r.id === record.id ? updated : r)); } catch { showToast("Не удалось изменить количество"); } finally { setBusy(false); }
   }
   async function removeItem(record: CartRecord) {
+    checkoutKey.current=null;
     setBusy(true);
     try { await api("records.delete", { collection: "cart", id: record.id }); setCart(prev => prev.filter(r => r.id !== record.id)); } catch { showToast("Не удалось удалить блюдо"); } finally { setBusy(false); }
   }
@@ -1025,8 +1072,11 @@ export default function App() {
   const filtered = effectiveDishes.filter(d => (category === "Все" || (category === "Избранное" ? favoriteIds.has(d.id) : d.category === category)) && (d.name.toLowerCase().includes(search.toLowerCase()) || d.desc.toLowerCase().includes(search.toLowerCase())));
 
   const stats = useMemo(() => {
-    const revenue = orders.reduce((s, o) => s + (o.value.total || 0), 0);
-    return { count: orders.length, revenue, avg: orders.length ? Math.round(revenue / orders.length) : 0, queue: orders.filter(o => o.value.status < 3).length };
+    const day=(d: Date)=>d.toLocaleDateString("en-CA",{timeZone:"America/Los_Angeles"});
+    const today=day(new Date());
+    const daily=orders.filter(o=>o.value.createdAt&&day(new Date(o.value.createdAt))===today);
+    const revenue=daily.reduce((sum,o)=>sum+(o.value.total||0),0);
+    return { count: daily.length, revenue, avg: daily.length ? Math.round(revenue / daily.length) : 0, queue: orders.filter(o => o.value.status < 3).length };
   }, [orders]);
   const queueFiltered = useMemo(() => {
     const all = [...orders].reverse();
@@ -1137,19 +1187,6 @@ export default function App() {
       const created = await api("records.create", { collection: "chat_messages", value: { orderId: order.id, orderNumber: order.value.number, sender, text, createdLabel: new Date().toLocaleString("ru-RU", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) }, idempotency_key: `chat-${order.id}-${sender}-${Date.now()}-${Math.floor(Math.random() * 100000)}` });
       setChatMessages(prev => [...prev, created]);
       setChatInput("");
-      const other: "guest" | "owner" = sender === "guest" ? "owner" : "guest";
-      const who = sender === "guest" ? "Гость" : "Трак";
-      await createNotification(other, "chat", `${who}: ${text}`, order.id, order.value.number);
-      if (sender === "guest") {
-        const orderSnapshot = order;
-        setTimeout(async () => {
-          try {
-            const reply = await api("records.create", { collection: "chat_messages", value: { orderId: orderSnapshot.id, orderNumber: orderSnapshot.value.number, sender: "owner", text: "Поняли, готовим! Напишем, как будет готово.", createdLabel: new Date().toLocaleString("ru-RU", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) }, idempotency_key: `chat-auto-${orderSnapshot.id}-${Date.now()}-${Math.floor(Math.random() * 100000)}` });
-            setChatMessages(prev => [...prev, reply]);
-            await createNotification("guest", "chat", `Трак: Поняли, готовим! Напишем, как будет готово.`, orderSnapshot.id, orderSnapshot.value.number);
-          } catch { /* автоответ не блокирует чат */ }
-        }, 3000);
-      }
     } catch { showToast("Не удалось отправить сообщение"); } finally { setChatBusy(false); }
   }
 
@@ -1160,7 +1197,6 @@ export default function App() {
     try {
       const created = await api("records.create", { collection: "reviews", value: { orderId: reviewOrder.id, orderNumber: reviewOrder.value.number, name: reviewOrder.value.name || "Гость", rating: reviewRating, text: reviewText.trim(), createdLabel: new Date().toLocaleString("ru-RU", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) }, idempotency_key: `review-${reviewOrder.id}-${Date.now()}` });
       setReviews(prev => [...prev, created]);
-      await createNotification("owner", "review", `Новый отзыв: ${reviewRating} ★ от ${created.value.name} — ${created.value.text}`, reviewOrder.id, reviewOrder.value.number);
       setReviewOrder(null); setReviewText(""); setReviewRating(5);
       showToast("Спасибо за отзыв!");
     } catch { setReviewError("Не удалось отправить отзыв. Попробуйте ещё раз."); } finally { setReviewBusy(false); }
@@ -1189,26 +1225,33 @@ export default function App() {
     setPromoMsg(`Промокод применён: скидка ${promo.discount}%`);
   }
   async function checkout() {
+    if (!isOpen) { setFormError("Трак сейчас закрыт"); return; }
     if (!name.trim() || !phone.trim()) { setFormError("Укажите имя и телефон, чтобы мы могли передать заказ."); return; }
     if (cartDetailed.length === 0) { setFormError("Корзина пуста."); return; }
     setFormError(""); setBusy(true);
-    const orderNumber = `#FT-${1042 + orders.length}`;
-    const orderValue: OrderValue = { number: orderNumber, code: orders.length === 0 ? "4821" : String(1000 + Math.floor(Math.random() * 9000)), status: 0, items: cartDetailed.map(x => ({ dishId: x.dish.id, name: x.dish.name, qty: x.record.value.qty, price: x.dish.price, notes: x.record.value.notes })), total, subtotal, discount, name: name.trim(), phone: phone.trim(), pickup: PICKUPS.find(p => p.id === pickup)?.label || "Как можно скорее", payment, comment: comment.trim(), promoCode: discount > 0 && appliedPromo ? appliedPromo.code : undefined, createdLabel: new Date().toLocaleString("ru-RU", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) };
+    if(!checkoutKey.current)checkoutKey.current=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
     try {
-      const created = await api("records.create", { collection: "orders", value: orderValue, idempotency_key: `order-${Date.now()}` });
-      setOrders(prev => [...prev, created]);
-      for (const r of cart) { await api("records.delete", { collection: "cart", id: r.id }); }
-      setCart([]); setAppliedPromoCode(null); setPromoInput(""); setComment(""); setPromoMsg("");
-      await createNotification("owner", "order", `Новый заказ ${orderNumber} от ${orderValue.name} на ${orderValue.total} ₽`, created.id, orderNumber);
-      showToast(`Заказ ${orderNumber} оформлен`);
-      setView("orders");
-    } catch (e) { setFormError("Не удалось оформить заказ. Проверьте связь и попробуйте ещё раз."); } finally { setBusy(false); }
+      const created = await api("orders.checkout", {
+        name:name.trim(),phone:phone.trim(),pickup,payment,comment:comment.trim(),
+        promoCode:discount>0&&appliedPromo?appliedPromo.code:undefined,expectedTotal:total,idempotency_key:checkoutKey.current
+      });
+      setOrders(prev => [...prev.filter(o=>o.id!==created.id), created]);
+      setCart([]);checkoutKey.current=null;setAppliedPromoCode(null);setPromoInput("");setComment("");setPromoMsg("");
+      showToast(`Заказ ${created.value.number} оформлен`);setView("orders");
+    } catch (e) {
+      setFormError(e instanceof Error?e.message:"Не удалось оформить заказ. Проверьте связь и попробуйте ещё раз.");
+      await loadAll(roleRef.current,true);
+    } finally { setBusy(false); }
   }
   async function advanceOrder(order: OrderRecord) {
-    if (order.value.status >= 3) return;
-    const pickedBefore = orders.filter(o => o.value.status === 3).length;
+    if(roleRef.current!=="owner"||order.value.status>=3)return;
     setBusy(true);
-    try { const updated = await api("records.replace", { collection: "orders", id: order.id, value: { ...order.value, status: order.value.status + 1 } }); setOrders(prev => prev.map(o => o.id === order.id ? updated : o)); await createNotification("guest", "status", `Заказ ${order.value.number}: статус изменён на «${STATUSES[updated.value.status]}»`, order.id, order.value.number); if (updated.value.status === 3 && pickedBefore === 0) setBadgeCelebration("Первый заказ"); showToast(`Статус: ${STATUSES[updated.value.status]}`); } catch { showToast("Не удалось обновить статус"); } finally { setBusy(false); }
+    try {
+      const updated=await api("orders.advance",{id:order.id,expectedStatus:order.value.status});
+      setOrders(prev=>prev.map(o=>o.id===order.id?updated:o));
+      showToast(`Статус: ${STATUSES[updated.value.status]}`);
+    }catch(e){showToast(e instanceof Error?e.message:"Не удалось обновить статус");}
+    finally{setBusy(false);}
   }
   function openDetail(dish: Dish) { setSelected(dish); setDetailQty(1); setDetailNotes(""); }
   function handleAddClick(dish: Dish, qty = 1, notes = "") {
@@ -1402,8 +1445,8 @@ export default function App() {
         <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-24 pt-1">
         <header className="-mx-4 px-4 pb-2 pt-3">
           <div className="flex rounded-full bg-[var(--purple-soft)] p-1" role="tablist" aria-label="Выбор роли">
-            <button role="tab" aria-selected={role === "guest"} onClick={() => { setRole("guest"); setView("menu"); }} className={`flex-1 rounded-full py-2.5 text-[14px] font-black ${role === "guest" ? "text-white" : "text-[var(--muted)]"}`} style={role === "guest" ? primaryStyle : undefined}>Гость</button>
-            <button role="tab" aria-selected={role === "owner"} onClick={() => { setRole("owner"); setOwnerView("queue"); }} className={`flex-1 rounded-full py-2.5 text-[14px] font-black ${role === "owner" ? "text-white" : "text-[var(--muted)]"}`} style={role === "owner" ? primaryStyle : undefined}>Владелец</button>
+            <button role="tab" aria-selected={role === "guest"} onClick={() => { switchRole("guest"); setView("menu"); }} className={`flex-1 rounded-full py-2.5 text-[14px] font-black ${role === "guest" ? "text-white" : "text-[var(--muted)]"}`} style={role === "guest" ? primaryStyle : undefined}>Гость</button>
+            <button role="tab" aria-selected={role === "owner"} onClick={enterOwner} className={`flex-1 rounded-full py-2.5 text-[14px] font-black ${role === "owner" ? "text-white" : "text-[var(--muted)]"}`} style={role === "owner" ? primaryStyle : undefined}>Владелец</button>
           </div>
           {role === "owner" ? (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
@@ -1412,7 +1455,7 @@ export default function App() {
               <button onClick={toggleOpen} disabled={ownerBusy} className="flex shrink-0 items-center gap-2 rounded-full bg-[var(--purple-soft)] px-3 py-2" aria-label={isOpen ? "Закрыть трак" : "Открыть трак"} aria-pressed={isOpen}>
                 <span className={`relative h-6 w-11 rounded-full transition-colors ${isOpen ? "bg-[var(--coral)]" : "bg-[#E8DCCB]"}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${isOpen ? "left-[22px]" : "left-0.5"}`} /></span>
                 <span className={`text-[13px] font-black ${isOpen ? "text-[var(--coral)]" : "text-[var(--muted)]"}`}>{isOpen ? "Открыто" : "Закрыто"}</span>
-              </button></div>
+              </button><button type="button" disabled={loginBusy} onClick={exitOwner} className="rounded-full bg-[var(--purple-soft)] px-3 py-2 text-[13px] font-bold text-[var(--ink)]">Выйти</button></div>
             </div>
           ) : (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
@@ -1672,7 +1715,7 @@ export default function App() {
 
                       <div className="mt-8 px-1 text-[14px] text-[var(--muted)]"><div className="flex justify-between py-1"><span>Подытог</span><b className="text-[var(--ink)]">{subtotal} ₽</b></div>{discount > 0 && appliedPromo && <div className="flex justify-between py-1 text-[var(--coral)]"><span>Скидка {appliedPromo.discount}% ({appliedPromo.code})</span><b>−{discount} ₽</b></div>}{appliedPromo && discount === 0 && <p className="py-1 text-[12px] font-bold text-[var(--coral)]">Промокод {appliedPromo.code} действует от {appliedPromo.minOrder} ₽</p>}<div className="flex justify-between py-1"><span>Сервисный сбор</span><b className="text-[var(--ink)]">30 ₽</b></div><div className="mt-2 flex justify-between border-t border-dashed border-[var(--line)] pt-3"><span className="font-display font-black text-[var(--ink)]">Итого</span><b className={`font-display text-[20px] ${priceCls}`}>{total} ₽</b></div></div>
 
-                      <div className="mt-8 px-1"><h2 className="font-display text-[21px] font-bold text-[var(--ink)]">Оформление заказа</h2><div className="mt-3 space-y-3"><label className="block"><span className="mb-1 flex items-center gap-1 text-[13px] font-bold text-[var(--ink)]"><User size={14} /> Имя</span><input value={name} onChange={e => setName(e.target.value)} placeholder="Как к вам обращаться" className={`${inputCls} rounded-2xl px-4 py-3`} /></label><label className="block"><span className="mb-1 flex items-center gap-1 text-[13px] font-bold text-[var(--ink)]"><Phone size={14} /> Телефон</span><input value={phone} onChange={e => setPhone(e.target.value)} placeholder="+7 ___ ___-__-__" inputMode="tel" className={`${inputCls} rounded-2xl px-4 py-3`} /></label><p className="text-[13px] font-bold text-[var(--ink)]">Время получения</p><div className="grid grid-cols-2 gap-2">{PICKUPS.map(p => <button key={p.id} onClick={() => setPickup(p.id)} className={`rounded-2xl border px-3 py-3 text-[13px] font-bold ${pickup === p.id ? "border-[var(--coral)] bg-[var(--purple-soft)] text-[var(--coral)]" : "border-[var(--line)] bg-white text-[var(--muted)]"}`}>{p.label}</button>)}</div><p className="text-[13px] font-bold text-[var(--ink)]">Способ оплаты</p><div className="space-y-2">{[{ label: "Картой", icon: CreditCard }, { label: "Наличные", icon: Banknote }, { label: "QR", icon: QrCode }].map(o => <button key={o.label} onClick={() => setPayment(o.label)} className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left font-bold ${payment === o.label ? "border-[var(--coral)] bg-[var(--purple-soft)] text-[var(--ink)]" : "border-[var(--line)] bg-white text-[var(--muted)]"}`}><o.icon size={19} /><span className="flex-1">{o.label}</span>{payment === o.label && <Check size={18} className="text-[var(--coral)]" />}</button>)}</div><label className="block"><span className="mb-1 flex items-center gap-1 text-[13px] font-bold text-[var(--ink)]"><MessageSquare size={14} /> Комментарий</span><textarea value={comment} onChange={e => setComment(e.target.value)} placeholder="Например: без лука, пожалуйста" rows={2} className={`${inputCls} resize-none rounded-2xl px-4 py-3 [overflow-wrap:anywhere]`} /></label></div>{formError && <p className="mt-3 rounded-xl border border-[var(--coral)]/50 bg-white px-3 py-2 text-[13px] font-bold text-[var(--coral)]">{formError}</p>}<button disabled={busy} onClick={checkout} className={`mt-4 w-full rounded-full py-4 font-display text-[16px] font-black ${primaryBtn}`} style={primaryStyle}>{busy ? "Оформляем…" : `Оформить заказ • ${total} ₽`}</button></div>
+                      <div className="mt-8 px-1"><h2 className="font-display text-[21px] font-bold text-[var(--ink)]">Оформление заказа</h2><div className="mt-3 space-y-3"><label className="block"><span className="mb-1 flex items-center gap-1 text-[13px] font-bold text-[var(--ink)]"><User size={14} /> Имя</span><input value={name} onChange={e => setName(e.target.value)} placeholder="Как к вам обращаться" className={`${inputCls} rounded-2xl px-4 py-3`} /></label><label className="block"><span className="mb-1 flex items-center gap-1 text-[13px] font-bold text-[var(--ink)]"><Phone size={14} /> Телефон</span><input value={phone} onChange={e => setPhone(e.target.value)} placeholder="+7 ___ ___-__-__" inputMode="tel" className={`${inputCls} rounded-2xl px-4 py-3`} /></label><p className="text-[13px] font-bold text-[var(--ink)]">Время получения</p><div className="grid grid-cols-2 gap-2">{PICKUPS.map(p => <button key={p.id} onClick={() => setPickup(p.id)} className={`rounded-2xl border px-3 py-3 text-[13px] font-bold ${pickup === p.id ? "border-[var(--coral)] bg-[var(--purple-soft)] text-[var(--coral)]" : "border-[var(--line)] bg-white text-[var(--muted)]"}`}>{p.label}</button>)}</div><p className="text-[13px] font-bold text-[var(--ink)]">Способ оплаты</p><p className="text-[12px] text-[var(--muted)]">Оплата при получении. Онлайн-оплата не подключена.</p><div className="space-y-2">{[{ label: "Картой", icon: CreditCard }, { label: "Наличные", icon: Banknote }].map(o => <button key={o.label} onClick={() => setPayment(o.label)} className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left font-bold ${payment === o.label ? "border-[var(--coral)] bg-[var(--purple-soft)] text-[var(--ink)]" : "border-[var(--line)] bg-white text-[var(--muted)]"}`}><o.icon size={19} /><span className="flex-1">{o.label}</span>{payment === o.label && <Check size={18} className="text-[var(--coral)]" />}</button>)}</div><label className="block"><span className="mb-1 flex items-center gap-1 text-[13px] font-bold text-[var(--ink)]"><MessageSquare size={14} /> Комментарий</span><textarea value={comment} onChange={e => setComment(e.target.value)} placeholder="Например: без лука, пожалуйста" rows={2} className={`${inputCls} resize-none rounded-2xl px-4 py-3 [overflow-wrap:anywhere]`} /></label></div>{formError && <p className="mt-3 rounded-xl border border-[var(--coral)]/50 bg-white px-3 py-2 text-[13px] font-bold text-[var(--coral)]">{formError}</p>}<button disabled={busy} onClick={checkout} className={`mt-4 w-full rounded-full py-4 font-display text-[16px] font-black ${primaryBtn}`} style={primaryStyle}>{busy ? "Оформляем…" : `Оформить заказ • ${total} ₽`}</button></div>
                     </div>
                   )}
                 </div>
@@ -1695,7 +1738,7 @@ export default function App() {
                         <button onClick={() => setChatOrder(o)} className={`mt-3 flex w-full items-center justify-center gap-2 rounded-full py-3 font-bold ${grayBtn}`}><MessageCircle size={17} /> Чат по заказу {chatForOrder(o.id).length > 0 ? `• ${chatForOrder(o.id).length} сообщ.` : ""}</button>
                         {o.value.status === 3 && !hasReviewFor(o.id) && <button onClick={() => { setReviewOrder(o); setReviewRating(5); setReviewText(""); setReviewError(""); }} className={`mt-2 w-full rounded-full py-3.5 font-bold ${primaryBtn}`} style={primaryStyle}>Оставить отзыв</button>}
                         {o.value.status === 3 && hasReviewFor(o.id) && <p className="mt-2 flex items-center justify-center gap-1 rounded-full bg-[var(--purple-soft)] border border-[var(--line)] py-3 text-center text-[13px] font-bold text-[var(--lavender)]"><CheckCheck size={16} /> Отзыв отправлен — спасибо!</p>}
-                        {o.value.status < 3 && <button disabled={busy} onClick={() => advanceOrder(o)} className={`mt-3 w-full rounded-full py-3.5 font-bold disabled:opacity-60 ${grayBtn}`}>Симулировать следующий статус</button>}
+                        
                         {o.value.status === 3 && <p className="mt-3 rounded-full bg-[var(--purple-soft)] border border-[var(--line)] py-3 text-center text-[13px] font-bold text-[var(--lavender)]">Заказ выдан. Приятного аппетита!</p>}
                       </article>
                     ))}</div>
@@ -1716,6 +1759,21 @@ export default function App() {
           </nav>
         )}
 
+        {showOwnerLogin && (
+          <div className="fixed inset-0 z-50 overflow-y-auto bg-black/40 pt-[max(1rem,var(--safe-area-inset-top))]" role="dialog" aria-modal="true" aria-label="Вход владельца">
+            <div className="flex min-h-full items-center justify-center p-4">
+              <form className="w-full max-w-[400px] rounded-[24px] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-xl" onSubmit={e=>{e.preventDefault();submitOwnerLogin();}}>
+                <div className="flex items-center justify-between gap-2"><h2 className="font-display text-[22px] font-black text-[var(--ink)]">Вход владельца</h2><button type="button" onClick={()=>{setShowOwnerLogin(false);setOwnerPassword("");}} aria-label="Закрыть" className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--input)]"><X size={20}/></button></div>
+                {!ownerConfigured?<p className="mt-4 text-[14px] text-[var(--muted)]">Вход владельца не настроен на сервере.</p>:<>
+                  <label className="mt-4 block"><span className="mb-1 block text-[13px] font-bold">Имя пользователя</span><input autoComplete="username" required value={ownerUsername} onChange={e=>setOwnerUsername(e.target.value)} className={`${inputCls} rounded-2xl px-4 py-3`} /></label>
+                  <label className="mt-3 block"><span className="mb-1 block text-[13px] font-bold">Пароль</span><input type="password" autoComplete="current-password" required value={ownerPassword} onChange={e=>setOwnerPassword(e.target.value)} className={`${inputCls} rounded-2xl px-4 py-3`} /></label>
+                  {loginError&&<p role="alert" className="mt-3 text-[13px] font-bold text-[var(--coral)]">{loginError}</p>}
+                  <button type="submit" disabled={loginBusy} className={`mt-4 w-full rounded-full py-4 font-bold ${primaryBtn}`} style={primaryStyle}>{loginBusy?"Входим…":"Войти"}</button>
+                </>}
+              </form>
+            </div>
+          </div>
+        )}
         {showNotifications && (
           <div className="fixed inset-0 z-50 overflow-y-auto bg-black/40 pt-[max(1rem,var(--safe-area-inset-top))]" role="dialog" aria-modal="true">
             <div className="flex min-h-full items-start justify-center p-4 pt-6"><div className="w-full max-w-[400px] rounded-[24px] border border-[var(--line)] bg-white p-5 shadow-xl">

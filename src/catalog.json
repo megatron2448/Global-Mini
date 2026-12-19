@@ -1,0 +1,316 @@
+{
+  "promos": [
+    {
+      "code": "CHESHIRE10",
+      "discount": 10,
+      "minOrder": 0,
+      "active": true
+    },
+    {
+      "code": "FRIEND15",
+      "discount": 15,
+      "minOrder": 1000,
+      "active": true
+    }
+  ],
+  "dishes": [
+    {
+      "id": "cheshire-burger",
+      "name": "Бургер «Чеширский»",
+      "desc": "Говяжья котлета, чеддер, карамелизированный лук и фирменный соус на бриоши.",
+      "price": 390,
+      "rating": 4.9,
+      "category": "Бургеры",
+      "tags": [
+        "хит"
+      ],
+      "ingredients": [
+        "Говядина",
+        "Чеддер",
+        "Лук",
+        "Бриошь",
+        "Фирменный соус"
+      ],
+      "allergens": "Глютен, молоко, яйцо",
+      "portion": "320 г",
+      "time": "10–15 мин",
+      "tint": "#FFF1DC",
+      "accent": "#E63946",
+      "icon": "burger",
+      "popular": true,
+      "available": true
+    },
+    {
+      "id": "double-smoke",
+      "name": "Двойной дымный бургер",
+      "desc": "Две котлеты на огне, копчёный бекон, маринованные огурцы и дымный соус.",
+      "price": 520,
+      "rating": 4.8,
+      "category": "Бургеры",
+      "tags": [
+        "острое",
+        "хит"
+      ],
+      "ingredients": [
+        "Говядина",
+        "Бекон",
+        "Огурцы",
+        "Чеддер",
+        "Дымный соус"
+      ],
+      "allergens": "Глютен, молоко",
+      "portion": "420 г",
+      "time": "12–18 мин",
+      "tint": "#FFF7E8",
+      "accent": "#7B4B94",
+      "icon": "burger",
+      "available": true
+    },
+    {
+      "id": "taco-beef",
+      "name": "Такос с говядиной",
+      "desc": "Хрустящая тортилья, пряная говядина, томатная сальса и лайм.",
+      "price": 290,
+      "rating": 4.7,
+      "category": "Такос",
+      "tags": [
+        "острое"
+      ],
+      "ingredients": [
+        "Говядина",
+        "Тортилья",
+        "Томаты",
+        "Лайм",
+        "Кинза"
+      ],
+      "allergens": "Глютен",
+      "portion": "180 г",
+      "time": "8–12 мин",
+      "tint": "#FFF1DC",
+      "accent": "#E63946",
+      "icon": "taco",
+      "popular": true,
+      "available": true
+    },
+    {
+      "id": "taco-shrimp",
+      "name": "Такос с креветками",
+      "desc": "Обжаренные креветки, авокадо, кукуруза и цитрусовый соус.",
+      "price": 340,
+      "rating": 4.8,
+      "category": "Такос",
+      "tags": [
+        "хит"
+      ],
+      "ingredients": [
+        "Креветки",
+        "Авокадо",
+        "Кукуруза",
+        "Лайм",
+        "Соус"
+      ],
+      "allergens": "Морепродукты, глютен",
+      "portion": "190 г",
+      "time": "10–14 мин",
+      "tint": "#FFF7E8",
+      "accent": "#7B4B94",
+      "icon": "taco",
+      "available": true
+    },
+    {
+      "id": "taco-vegan",
+      "name": "Такос «Веган»",
+      "desc": "Фасоль, запечённые овощи, гуакамоле и хрустящий салат.",
+      "price": 270,
+      "rating": 4.6,
+      "category": "Веган",
+      "tags": [
+        "веган"
+      ],
+      "ingredients": [
+        "Фасоль",
+        "Перец",
+        "Авокадо",
+        "Кукуруза",
+        "Салат"
+      ],
+      "allergens": "Глютен",
+      "portion": "175 г",
+      "time": "8–12 мин",
+      "tint": "#FFF1DC",
+      "accent": "#7B4B94",
+      "icon": "vegan",
+      "available": true
+    },
+    {
+      "id": "lemonade",
+      "name": "Лимонад «Маракуйя»",
+      "desc": "Маракуйя, апельсин, мята и лёд. Освежающий и не слишком сладкий.",
+      "price": 190,
+      "rating": 4.9,
+      "category": "Напитки",
+      "tags": [
+        "хит"
+      ],
+      "ingredients": [
+        "Маракуйя",
+        "Апельсин",
+        "Мята",
+        "Лёд"
+      ],
+      "allergens": "Нет",
+      "portion": "400 мл",
+      "time": "5 мин",
+      "tint": "#FFF7E8",
+      "accent": "#E63946",
+      "icon": "drink",
+      "popular": true,
+      "available": true
+    },
+    {
+      "id": "mors",
+      "name": "Морс клюквенный",
+      "desc": "Домашний морс из клюквы с лёгкой кислинкой. Подаётся охлаждённым.",
+      "price": 160,
+      "rating": 4.7,
+      "category": "Напитки",
+      "tags": [
+        "веган"
+      ],
+      "ingredients": [
+        "Клюква",
+        "Вода",
+        "Сахар"
+      ],
+      "allergens": "Нет",
+      "portion": "400 мл",
+      "time": "5 мин",
+      "tint": "#FFF1DC",
+      "accent": "#7B4B94",
+      "icon": "drink",
+      "available": true
+    },
+    {
+      "id": "cheesecake",
+      "name": "Чизкейк «Нью-Йорк»",
+      "desc": "Нежная сливочная основа, ваниль и ягодный топпинг.",
+      "price": 240,
+      "rating": 4.9,
+      "category": "Десерты",
+      "tags": [
+        "хит"
+      ],
+      "ingredients": [
+        "Творожный сыр",
+        "Сливки",
+        "Ваниль",
+        "Ягоды"
+      ],
+      "allergens": "Глютен, молоко, яйцо",
+      "portion": "140 г",
+      "time": "5 мин",
+      "tint": "#FFF7E8",
+      "accent": "#7B4B94",
+      "icon": "dessert",
+      "popular": true,
+      "available": true
+    },
+    {
+      "id": "donuts",
+      "name": "Пончики с глазурью",
+      "desc": "Три тёплых пончика с малиновой глазурью и посыпкой.",
+      "price": 180,
+      "rating": 4.6,
+      "category": "Десерты",
+      "tags": [],
+      "ingredients": [
+        "Тесто",
+        "Малина",
+        "Глазурь",
+        "Посыпка"
+      ],
+      "allergens": "Глютен, молоко, яйцо",
+      "portion": "150 г",
+      "time": "7 мин",
+      "tint": "#FFF1DC",
+      "accent": "#E63946",
+      "icon": "dessert",
+      "available": true
+    },
+    {
+      "id": "green-bowl",
+      "name": "Боул зелёный",
+      "desc": "Киноа, авокадо, огурец, эдамаме и заправка с лаймом.",
+      "price": 320,
+      "rating": 4.8,
+      "category": "Веган",
+      "tags": [
+        "веган",
+        "хит"
+      ],
+      "ingredients": [
+        "Киноа",
+        "Авокадо",
+        "Огурец",
+        "Эдамаме",
+        "Лайм"
+      ],
+      "allergens": "Соя",
+      "portion": "280 г",
+      "time": "10 мин",
+      "tint": "#FFF7E8",
+      "accent": "#7B4B94",
+      "icon": "vegan",
+      "popular": true,
+      "available": true
+    },
+    {
+      "id": "quinoa-salad",
+      "name": "Салат с киноа",
+      "desc": "Киноа, запечённая тыква, руккола, орехи и цитрусовая заправка.",
+      "price": 310,
+      "rating": 4.5,
+      "category": "Веган",
+      "tags": [
+        "веган"
+      ],
+      "ingredients": [
+        "Киноа",
+        "Тыква",
+        "Руккола",
+        "Орехи"
+      ],
+      "allergens": "Орехи",
+      "portion": "260 г",
+      "time": "10 мин",
+      "tint": "#FFF1DC",
+      "accent": "#E63946",
+      "icon": "vegan",
+      "available": true
+    },
+    {
+      "id": "potato",
+      "name": "Картофель по-деревенски",
+      "desc": "Хрустящие дольки с паприкой, чесноком и соусом на выбор.",
+      "price": 180,
+      "rating": 4.7,
+      "category": "Бургеры",
+      "tags": [
+        "веган"
+      ],
+      "ingredients": [
+        "Картофель",
+        "Паприка",
+        "Чеснок",
+        "Соус"
+      ],
+      "allergens": "Нет",
+      "portion": "200 г",
+      "time": "12 мин",
+      "tint": "#FFF7E8",
+      "accent": "#E63946",
+      "icon": "burger",
+      "available": true
+    }
+  ]
+}
